@@ -25,3 +25,9 @@ Isi file sementara disinkronkan sebelum hasil diterbitkan tanpa penimpaan. Di Un
 - The source password and several plaintext buffers use zeroization. Application memory, terminal behavior, and operating system storage prevent a full erasure guarantee.
 
 This version has had a source-level review and functional testing. Independent cryptographic review remains pending. See [test results](TESTING.md) for the dependency audit.
+
+## Additional hardening and remaining limits
+
+Unix now compares device/inode identities before and after opening inputs and before publishing staged files, and explicitly restricts staging file permissions to 0600. These checks reduce but do not eliminate TOCTOU races: path-based operations are still separate, and Windows does not have equivalent identity checks in this revision. Use only trusted directory trees. Windows staging inherits filesystem ACLs; use a private directory. Forced termination may still leave plaintext; deletion is not secure erasure.
+
+The scheduled mutation campaign flips one bit at each byte offset of a small valid synthetic vault. This is bounded regression testing, not coverage-guided fuzzing. Normal stage abandonment and existing Windows forced-termination tests do not simulate physical power loss. Independent cryptographic review is still required before high-assurance use.

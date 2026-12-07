@@ -203,3 +203,65 @@ fn rejects_windows_device_stream_and_drive_relative_paths() {
         assert!(Staged::new(Path::new(path)).is_err(), "{path}");
     }
 }
+
+#[cfg(unix)]
+#[test]
+fn rejects_replaced_destination_parent() -> Result<()> {
+    let dir = fixture_dir()?;
+    let parent = dir.path().join("parent");
+    let moved = dir.path().join("moved");
+    fs::create_dir(&parent)?;
+    let mut stage = Staged::new(&parent.join("output"))?;
+    stage.file().write_all(b"synthetic")?;
+    fs::rename(&parent, &moved)?;
+    fs::create_dir(&parent)?;
+    assert!(stage.commit().is_err());
+    assert!(!parent.join("output").exists());
+    assert!(!moved.join("output").exists());
+    Ok(())
+}
+
+#[cfg(unix)]
+#[test]
+fn staging_permissions_are_private() -> Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = fixture_dir()?;
+    let mut stage = Staged::new(&dir.path().join("output"))?;
+    assert_eq!(stage.file().metadata()?.permissions().mode() & 0o777, 0o600);
+    Ok(())
+}
+
+#[test]
+fn abandoned_stage_does_not_publish() -> Result<()> {
+    let dir = fixture_dir()?;
+    let output = dir.path().join("output");
+    {
+        let mut stage = Staged::new(&output)?;
+        stage.file().write_all(b"synthetic partial output")?;
+    }
+    assert!(!output.exists());
+    assert_eq!(fs::read_dir(dir.path())?.count(), 0);
+    Ok(())
+}
+
+#[test]
+#[ignore = "extended authenticated parser mutation campaign"]
+fn mutation_campaign() -> Result<()> {
+    let dir = fixture_dir()?;
+    let data = dir.path().join("source");
+    let vault = dir.path().join("vault");
+    let damaged = dir.path().join("damaged");
+    fs::write(&data, b"synthetic payload")?;
+    invoke(&[Path::new("create"), &vault, &data], PASS)?;
+    let original = fs::read(&vault)?;
+    for offset in 0..original.len() {
+        let mut changed = original.clone();
+        changed[offset] ^= 1;
+        fs::write(&damaged, changed)?;
+        assert!(
+            invoke(&[Path::new("verify"), &damaged], PASS).is_err(),
+            "accepted mutation at {offset}"
+        );
+    }
+    Ok(())
+}

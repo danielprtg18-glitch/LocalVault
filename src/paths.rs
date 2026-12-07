@@ -116,24 +116,63 @@ fn checked(path: &Path, missing_leaf: bool) -> Result<PathBuf> {
     Ok(full)
 }
 
+#[cfg(unix)]
+fn same_identity(a: &Metadata, b: &Metadata) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    a.dev() == b.dev() && a.ino() == b.ino()
+}
+
 pub fn input(path: &Path) -> Result<File> {
-    let file = File::open(checked(path, false)?)?;
-    ensure!(file.metadata()?.is_file(), "input must be a regular file");
+    let path = checked(path, false)?;
+    #[cfg(unix)]
+    let before = fs::symlink_metadata(&path)?;
+    let file = File::open(&path)?;
+    let opened = file.metadata()?;
+    check_link(&opened)?;
+    ensure!(opened.is_file(), "input must be a regular file");
+    checked(&path, false)?;
+    #[cfg(unix)]
+    ensure!(
+        same_identity(&before, &opened)
+            && same_identity(&opened, &fs::symlink_metadata(&path)?),
+        "input identity changed during open"
+    );
     Ok(file)
 }
 
 pub struct Staged {
     path: PathBuf,
     temp: NamedTempFile,
+    #[cfg(unix)]
+    parent_identity: Metadata,
 }
 
 impl Staged {
     pub fn new(path: &Path) -> Result<Self> {
         let path = checked(path, true)?;
+        let parent = path.parent().context("missing destination parent")?;
+        #[cfg(unix)]
+        let parent_identity = fs::symlink_metadata(parent)?;
         let temp = tempfile::Builder::new()
             .prefix(".localvault-stage-")
-            .tempfile_in(path.parent().context("missing destination parent")?)?;
-        Ok(Self { path, temp })
+            .tempfile_in(parent)?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            temp.as_file()
+                .set_permissions(fs::Permissions::from_mode(0o600))?;
+            ensure!(
+                same_identity(&parent_identity, &fs::symlink_metadata(parent)?),
+                "destination parent changed during staging"
+            );
+        }
+        checked(&path, true)?;
+        Ok(Self {
+            path,
+            temp,
+            #[cfg(unix)]
+            parent_identity,
+        })
     }
 
     pub fn file(&mut self) -> &mut File {
@@ -143,6 +182,21 @@ impl Staged {
     pub fn commit(self) -> Result<()> {
         self.temp.as_file().sync_all()?;
         checked(&self.path, true)?;
+        #[cfg(unix)]
+        {
+            let parent = self.path.parent().context("missing destination parent")?;
+            ensure!(
+                same_identity(&self.parent_identity, &fs::symlink_metadata(parent)?),
+                "destination parent changed before publication"
+            );
+            ensure!(
+                same_identity(
+                    &self.temp.as_file().metadata()?,
+                    &fs::symlink_metadata(self.temp.path())?
+                ),
+                "staging file identity changed"
+            );
+        }
         self.temp
             .persist_noclobber(&self.path)
             .context("publishing completed file")?;
