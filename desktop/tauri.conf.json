@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "identifier": "org.localvault.desktop",
   "build": {
-    "frontendDist": "../ui"
+    "frontendDist": "ui"
   },
   "app": {
     "withGlobalTauri": true,
