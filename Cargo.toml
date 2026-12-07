@@ -14,3 +14,6 @@ getrandom = "0.2"
 rpassword = "7"
 tempfile = "3"
 zeroize = "1"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(fuzzing)'] }

@@ -88,6 +88,20 @@ impl<R: Read> Decoder<R> {
         })
     }
 
+    #[cfg(fuzzing)]
+    pub fn fuzz_new(input: R) -> Self {
+        let key = [0u8; 32];
+        let nonce = [0u8; 19];
+        let stream = DecryptorBE32::from_aead(
+            XChaCha20Poly1305::new((&key).into()),
+            (&nonce).into(),
+        );
+        Self {
+            input,
+            stream: Some(stream),
+        }
+    }
+
     pub fn frame(&mut self, max_plain: usize) -> Result<Option<Zeroizing<Vec<u8>>>> {
         let mut size = [0u8; 4];
         self.input

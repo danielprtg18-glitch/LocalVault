@@ -126,7 +126,15 @@ pub fn input(path: &Path) -> Result<File> {
     let path = checked(path, false)?;
     #[cfg(unix)]
     let before = fs::symlink_metadata(&path)?;
-    let file = File::open(&path)?;
+    let mut options = fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        // Open the reparse point itself, not its target; deny concurrent writes/deletes.
+        options.custom_flags(0x0020_0000).share_mode(1);
+    }
+    let file = options.open(&path)?;
     let opened = file.metadata()?;
     check_link(&opened)?;
     ensure!(opened.is_file(), "input must be a regular file");

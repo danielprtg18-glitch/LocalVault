@@ -31,3 +31,9 @@ This version has had a source-level review and functional testing. Independent c
 Unix now compares device/inode identities before and after opening inputs and before publishing staged files, and explicitly restricts staging file permissions to 0600. These checks reduce but do not eliminate TOCTOU races: path-based operations are still separate, and Windows does not have equivalent identity checks in this revision. Use only trusted directory trees. Windows staging inherits filesystem ACLs; use a private directory. Forced termination may still leave plaintext; deletion is not secure erasure.
 
 The scheduled mutation campaign flips one bit at each byte offset of a small valid synthetic vault. This is bounded regression testing, not coverage-guided fuzzing. Normal stage abandonment and existing Windows forced-termination tests do not simulate physical power loss. Independent cryptographic review is still required before high-assurance use.
+
+## Follow-up hardening
+
+Windows input opens now request FILE_FLAG_OPEN_REPARSE_POINT and share-read only, rejecting reparse handles and preventing ordinary concurrent write/delete opens while the input handle is held. Ancestor races and destination publication races remain outside this guarantee. Do not use attacker-writable directories.
+
+The coverage-guided fuzz target exercises the production decoder with a fixed synthetic key to avoid expensive password derivation on every input. It does not validate Argon2id or constitute an independent cryptographic audit. The scheduled workflow is time-bounded, not evidence of completed long-duration fuzzing until logs exist.
