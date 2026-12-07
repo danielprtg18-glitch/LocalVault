@@ -15,6 +15,8 @@ use crypto::{CHUNK, Decoder, Encoder};
 use paths::Staged;
 use zeroize::Zeroizing;
 
+type Listing = Vec<(u64, Zeroizing<String>)>;
+
 const MAX_NAME: usize = 4096;
 const USAGE: &str = "LocalVault 0.1.0
 Usage:
@@ -85,7 +87,7 @@ fn scan(
     password: &[u8],
     action: Scan,
     mut stage: Option<&mut Staged>,
-) -> Result<Vec<(u64, Zeroizing<String>)>> {
+) -> Result<Listing> {
     let mut decoder = Decoder::new(BufReader::new(input), password)?;
     let mut index = 0u32;
     let mut listing = Vec::new();
@@ -128,7 +130,7 @@ fn scan(
     Ok(listing)
 }
 
-pub fn list_entries(vault: &Path, password: &[u8]) -> Result<Vec<(u64, Zeroizing<String>)>> {
+pub fn list_entries(vault: &Path, password: &[u8]) -> Result<Listing> {
     scan(&mut paths::input(vault)?, password, Scan::List, None)
 }
 
@@ -141,7 +143,10 @@ fn copy_verified(source: &Path, destination: &Path, password: &[u8]) -> Result<(
     stage.commit()
 }
 
-pub fn run(args: &[OsString], password: impl FnOnce(bool) -> Result<Zeroizing<String>>) -> Result<()> {
+pub fn run(
+    args: &[OsString],
+    password: impl FnOnce(bool) -> Result<Zeroizing<String>>,
+) -> Result<()> {
     match args {
         [cmd, vault, inputs @ ..] if cmd == "create" && !inputs.is_empty() => {
             create(Path::new(vault), inputs, password(true)?.as_bytes())
