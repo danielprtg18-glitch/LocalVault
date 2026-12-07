@@ -141,8 +141,7 @@ pub fn input(path: &Path) -> Result<File> {
     checked(&path, false)?;
     #[cfg(unix)]
     ensure!(
-        same_identity(&before, &opened)
-            && same_identity(&opened, &fs::symlink_metadata(&path)?),
+        same_identity(&before, &opened) && same_identity(&opened, &fs::symlink_metadata(&path)?),
         "input identity changed during open"
     );
     Ok(file)
