@@ -1,4 +1,6 @@
+#[path = "crypto.rs"]
 mod crypto;
+#[path = "paths.rs"]
 mod paths;
 
 use std::{
@@ -83,7 +85,7 @@ fn scan(
     password: &[u8],
     action: Scan,
     mut stage: Option<&mut Staged>,
-) -> Result<()> {
+) -> Result<Vec<(u64, Zeroizing<String>)>> {
     let mut decoder = Decoder::new(BufReader::new(input), password)?;
     let mut index = 0u32;
     let mut listing = Vec::new();
@@ -123,13 +125,11 @@ fn scan(
     if let Scan::Extract(target) = action {
         ensure!(target > 0 && target <= index, "file index does not exist");
     }
-    if matches!(action, Scan::List) {
-        let mut stdout = io::stdout().lock();
-        for (number, (size, name)) in listing.iter().enumerate() {
-            writeln!(stdout, "{}\t{}\t{:?}", number + 1, size, name.as_str())?;
-        }
-    }
-    Ok(())
+    Ok(listing)
+}
+
+pub fn list_entries(vault: &Path, password: &[u8]) -> Result<Vec<(u64, Zeroizing<String>)>> {
+    scan(&mut paths::input(vault)?, password, Scan::List, None)
 }
 
 fn copy_verified(source: &Path, destination: &Path, password: &[u8]) -> Result<()> {
@@ -141,7 +141,7 @@ fn copy_verified(source: &Path, destination: &Path, password: &[u8]) -> Result<(
     stage.commit()
 }
 
-fn run(args: &[OsString], password: impl FnOnce(bool) -> Result<Zeroizing<String>>) -> Result<()> {
+pub fn run(args: &[OsString], password: impl FnOnce(bool) -> Result<Zeroizing<String>>) -> Result<()> {
     match args {
         [cmd, vault, inputs @ ..] if cmd == "create" && !inputs.is_empty() => {
             create(Path::new(vault), inputs, password(true)?.as_bytes())
@@ -152,12 +152,22 @@ fn run(args: &[OsString], password: impl FnOnce(bool) -> Result<Zeroizing<String
             } else {
                 Scan::Verify
             };
-            scan(
-                &mut paths::input(Path::new(vault))?,
-                password(false)?.as_bytes(),
-                action,
-                None,
-            )
+            let password = password(false)?;
+            if matches!(action, Scan::List) {
+                let listing = list_entries(Path::new(vault), password.as_bytes())?;
+                let mut stdout = io::stdout().lock();
+                for (number, (size, name)) in listing.iter().enumerate() {
+                    writeln!(stdout, "{}\t{}\t{:?}", number + 1, size, name.as_str())?;
+                }
+            } else {
+                scan(
+                    &mut paths::input(Path::new(vault))?,
+                    password.as_bytes(),
+                    action,
+                    None,
+                )?;
+            }
+            Ok(())
         }
         [cmd, vault, index, destination] if cmd == "extract" => {
             let index = index.to_str().context("invalid index")?.parse::<u32>()?;

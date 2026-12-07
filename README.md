@@ -4,6 +4,19 @@
 
 LocalVault is an MIT-licensed Rust CLI for creating encrypted snapshots of local files. It runs offline once built. The first build needs dependencies in the Cargo cache or access to crates.io.
 
+## Desktop GUI (preview)
+
+The Windows desktop preview uses Tauri 2 and the same Rust engine as the CLI. Select files and vault paths with native dialogs, then create, open (list), verify, extract, back up or restore a snapshot. Passwords are requested for each operation. The desktop build is separate from the CLI.
+
+With stable Rust, Visual Studio Build Tools and WebView2 installed:
+
+```powershell
+cargo build --release --manifest-path desktop/Cargo.toml
+.\desktop\target\release\localvault-desktop.exe
+```
+
+The Desktop Windows workflow builds an executable artifact. This is a preview, not a signed installer or an independently audited GUI. Original files remain on disk; extraction can leave plaintext staging files after forced termination. Desktop interactive testing is still required.
+
 ## Getting started
 
 Use stable Rust and a linker for your platform. On Windows, the MSVC toolchain requires Visual Studio Build Tools with C++ support and a Windows SDK.
