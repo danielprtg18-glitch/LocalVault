@@ -1,6 +1,6 @@
 # LocalVault v0.1.0
 
-[Bahasa Indonesia](README.md) · [Format and threat model](SECURITY.md) · [Test results](TESTING.md)
+[Format and threat model](SECURITY.md) · [Test results](TESTING.md) · [Security review checklist](SECURITY-REVIEW.md)
 
 LocalVault is an MIT-licensed Rust CLI for creating encrypted snapshots of local files. It runs offline once built. The first build needs dependencies in the Cargo cache or access to crates.io.
 

@@ -1,31 +1,31 @@
 # LocalVault v0.1.0
 
-[English](README.en.md) · [Format dan model ancaman](SECURITY.md) · [Hasil pengujian](TESTING.md)
+[Format and threat model](SECURITY.md) · [Test results](TESTING.md) · [Security review checklist](SECURITY-REVIEW.md)
 
-LocalVault adalah CLI Rust berlisensi MIT untuk membuat snapshot terenkripsi dari beberapa file lokal. Program berjalan offline setelah dibangun. Build pertama memerlukan dependensi Rust yang tersedia di cache Cargo atau akses ke crates.io.
+LocalVault is an MIT-licensed Rust CLI for creating encrypted snapshots of local files. It runs offline once built. The first build needs dependencies in the Cargo cache or access to crates.io.
 
-## Mulai
+## Getting started
 
-Gunakan toolchain Rust stable dengan linker untuk platform Anda. Di Windows, toolchain MSVC membutuhkan Visual Studio Build Tools dengan komponen C++ dan Windows SDK.
+Use stable Rust and a linker for your platform. On Windows, the MSVC toolchain requires Visual Studio Build Tools with C++ support and a Windows SDK.
 
 ```sh
 cargo install --path . --locked
-localvault create arsip.lv dokumen.txt gambar.png
-localvault list arsip.lv
-localvault verify arsip.lv
-localvault extract arsip.lv 2 gambar-pulih.png
-localvault backup arsip.lv cadangan.lv
-localvault restore cadangan.lv arsip-pulih.lv
+localvault create snapshot.lv notes.txt picture.png
+localvault list snapshot.lv
+localvault verify snapshot.lv
+localvault extract snapshot.lv 2 recovered.png
+localvault backup snapshot.lv backup.lv
+localvault restore backup.lv restored.lv
 ```
 
-Saat membuat vault, masukkan dan ulangi password minimal 12 karakter di terminal. Gunakan password yang panjang dan unik. Input password disembunyikan. Simpan password dengan aman karena kehilangan password membuat snapshot tidak dapat dipulihkan lewat LocalVault.
+When creating a vault, enter and confirm a password with at least 12 characters. Use a long, unique password. The terminal hides password input. Keep the password safe. LocalVault has no password recovery mechanism.
 
-`list` memberikan indeks mulai dari 1, ukuran dalam byte, dan nama file. Gunakan indeks dan pilih sendiri nama tujuan saat ekstraksi. Indeks juga membedakan dua file yang bernama sama. Vault menyimpan isi dan basename UTF-8 dari file reguler. Direktori, symlink, junction Windows, dan komponen `..` ditolak. Struktur direktori, izin, dan timestamp sumber tidak disimpan. Untuk mengubah isi, buat snapshot baru.
+`list` shows a one-based index, the size in bytes, and the filename. Extract by index to a path you choose. Indices also distinguish duplicate basenames. The vault stores regular-file contents and UTF-8 basenames. Directories, symlinks, Windows junctions, and `..` components are rejected. Directory hierarchy, permissions, and timestamps are omitted. Create a new snapshot to change its contents.
 
-Perintah yang menulis file memerlukan direktori tujuan yang sudah ada dan nama file tujuan yang masih kosong. File sumber tetap berada di disk. `backup` dan `restore` memverifikasi salinan terenkripsi sebelum menerbitkannya. Simpan backup di media atau lokasi yang berbeda dengan vault utama bila ingin melindungi data dari kerusakan media.
+Write commands require an existing parent directory and an unused destination filename. The source files remain on disk. `backup` and `restore` verify an encrypted copy before publishing it. Keep a backup on separate media or in a separate location to protect against media failure.
 
-Jika proses dihentikan paksa, tujuan yang sudah terbit dapat diperiksa dengan `verify` untuk vault atau dibandingkan dengan hash sumber untuk hasil ekstraksi. Berkas sementara bernama `.localvault-stage-*` bisa tertinggal. Hapus hanya berkas yang diketahui berasal dari proses yang sudah berhenti. Berkas sementara ekstraksi bisa berisi plaintext. Gunakan direktori yang akses tulis dan bacanya Anda kontrol.
+After a forced exit, check a published vault with `verify` or compare an extracted file against the source hash. Temporary files named `.localvault-stage-*` may remain. Delete only files known to belong to a stopped process. Extraction staging files may contain plaintext. Use directories whose read and write access you control.
 
-Desain menargetkan Windows, Linux, dan macOS. Lihat [hasil pengujian](TESTING.md) untuk platform dan skenario yang benar-benar dijalankan.
+The design targets Windows, Linux, and macOS. See the [test results](TESTING.md) for the platforms and cases actually exercised.
 
-Di macOS, gunakan path fisik seperti `/private/tmp` untuk file di direktori sementara yang biasanya diakses lewat symlink `/tmp`.
+On macOS, use a physical path such as `/private/tmp` for temporary files ordinarily accessed through the `/tmp` symlink.
